@@ -28,14 +28,11 @@
     "bundle": { "patch": "./config/cordis.patch.yml" }
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "pack:offline": "node scripts/pack-offline.mjs"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "3.20.0-alpha.1",
     "@larksuiteoapi/node-sdk": "1.76.0"
-  },
-  "bundleDependencies": [
-    "@deepseek-ai/schemastery",
-    "@larksuiteoapi/node-sdk"
-  ]
+  }
 }

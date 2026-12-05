@@ -8,15 +8,33 @@ Plugin `0.1.0` supports **DSH `0.2.3-alpha.2`**. The examples use the `web` prof
 
 ## Install the plugin
 
-Run these commands from the plugin project root. If you are installing from source and do not have the `.tgz` file yet, follow [Test and package from source](#test-and-package-from-source) first.
+### Install from Git (recommended)
+
+In the DSH Web UI, open **Plugins → Add plugin** and enter the HTTPS Git repository URL:
+
+```text
+https://github.com/walkJohnp/dsh-feishu.git
+```
+
+Or install from the command line:
 
 ```sh
 dsh --version
-dsh plugin --profile web add "$PWD/dist/business-agents-dsh-feishu-0.1.0.tgz"
+dsh plugin --profile web add "https://github.com/walkJohnp/dsh-feishu.git"
 dsh --profile web --dump-config
 ```
 
-Look for both `feishu-channel` and `@business-agents/dsh-feishu` in the configuration output to confirm that the profile includes the plugin. The package bundles its runtime dependencies and can be installed offline. [DSH plugin installation guide](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/docs/user/develop/basic/publish.md)
+Look for both `feishu-channel` and `@business-agents/dsh-feishu` in the configuration output to confirm that the profile includes the plugin.
+
+### Install from an offline tarball
+
+If your DSH host cannot access npm or GitHub, build a self-contained `.tgz` first using [Test and package from source](#test-and-package-from-source), then install it:
+
+```sh
+dsh plugin --profile web add "$PWD/dist/business-agents-dsh-feishu-0.1.0.tgz"
+```
+
+[DSH plugin installation guide](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/docs/user/develop/basic/publish.md)
 
 ## Set up the Feishu app
 
@@ -113,6 +131,8 @@ dsh-feishu/
 ├── examples/
 │   └── feishu.patch.yml             # Example user configuration
 ├── locale/                          # Localized plugin metadata (en.json / zh.json)
+├── scripts/
+│   └── pack-offline.mjs             # Build an offline .tgz with bundled dependencies
 ├── src/
 │   ├── plugin.mjs                   # Plugin entry point (apply / Config / name / inject)
 │   ├── config.mjs                   # Config schema and validation
@@ -137,8 +157,7 @@ Run these commands from the project root with Node.js 24.22.3 and npm. The tests
 ```sh
 npm ci --ignore-scripts
 npm test
-mkdir -p dist
-npm pack --pack-destination dist
+npm run pack:offline
 ```
 
-The resulting package is `dist/business-agents-dsh-feishu-0.1.0.tgz`.
+The resulting self-contained offline package is `dist/business-agents-dsh-feishu-0.1.0.tgz`.

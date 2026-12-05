@@ -8,15 +8,33 @@
 
 ## 安装
 
-在插件项目根目录执行以下命令。从源码获取项目且还没有 `.tgz` 文件时，先按照文末的打包步骤生成安装包。
+### 通过 Git 仓库直接安装（推荐）
+
+在 DSH 网页界面打开 **插件 → 添加插件**，输入 HTTPS 仓库地址：
+
+```text
+https://github.com/walkJohnp/dsh-feishu.git
+```
+
+也可以在命令行中直接安装：
 
 ```sh
 dsh --version
-dsh plugin --profile web add "$PWD/dist/business-agents-dsh-feishu-0.1.0.tgz"
+dsh plugin --profile web add "https://github.com/walkJohnp/dsh-feishu.git"
 dsh --profile web --dump-config
 ```
 
-在输出中找到 `feishu-channel` 和 `@business-agents/dsh-feishu`，表示插件已加入该 profile。安装包内含运行依赖，支持离线安装。[DSH 插件安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/docs/user/develop/basic/publish.zh.md)
+在输出中找到 `feishu-channel` 和 `@business-agents/dsh-feishu`，表示插件已加入该 profile。
+
+### 通过离线安装包安装
+
+如果运行 DSH 的环境无法访问 npm 或 GitHub，先按文末步骤打包含全部运行依赖的 `.tgz`，再从本地文件安装：
+
+```sh
+dsh plugin --profile web add "$PWD/dist/business-agents-dsh-feishu-0.1.0.tgz"
+```
+
+[DSH 插件安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/docs/user/develop/basic/publish.zh.md)
 
 ## 准备飞书应用
 
@@ -113,6 +131,8 @@ dsh-feishu/
 ├── examples/
 │   └── feishu.patch.yml             # 用户配置示例
 ├── locale/                          # 多语言元数据（en.json / zh.json）
+├── scripts/
+│   └── pack-offline.mjs             # 生成含运行依赖的离线 .tgz 安装包
 ├── src/
 │   ├── plugin.mjs                   # 插件入口（apply / Config / name / inject）
 │   ├── config.mjs                   # 配置 Schema 与校验
@@ -137,8 +157,7 @@ dsh-feishu/
 ```sh
 npm ci --ignore-scripts
 npm test
-mkdir -p dist
-npm pack --pack-destination dist
+npm run pack:offline
 ```
 
-生成的安装包位于 `dist/business-agents-dsh-feishu-0.1.0.tgz`。
+生成的离线安装包位于 `dist/business-agents-dsh-feishu-0.1.0.tgz`。
