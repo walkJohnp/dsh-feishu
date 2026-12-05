@@ -99,6 +99,37 @@ Then send the bot a direct message such as “Please reply with OK.” A reply i
 | List document blocks or read one block | `feishu_list_document_blocks`, `feishu_get_document_block` |
 | Insert, update, or delete document blocks | `feishu_insert_document_blocks`, `feishu_update_document_blocks`, `feishu_delete_document_blocks` |
 
+## Project structure
+
+```text
+dsh-feishu/
+├── README.md                        # English documentation
+├── README-ZH.md                     # Simplified Chinese documentation
+├── package.json                     # Package manifest, exports, dsh.bundle.patch, and files
+├── assets/
+│   └── icon.svg                     # Plugin icon (exported as ./icon)
+├── config/
+│   └── cordis.patch.yml             # Default DSH bundle patch
+├── examples/
+│   └── feishu.patch.yml             # Example user configuration
+├── locale/                          # Localized plugin metadata (en.json / zh.json)
+├── src/
+│   ├── plugin.mjs                   # Plugin entry point (apply / Config / name / inject)
+│   ├── config.mjs                   # Config schema and validation
+│   ├── channel/                     # Messaging channel core
+│   │   ├── attachments.mjs          # Streaming attachment validation and upload
+│   │   ├── bridge.mjs               # DSH session bridge
+│   │   ├── engine.mjs               # Task pump, first-DM pairing, and delivery loop
+│   │   ├── messages.mjs             # Message parsing, pairing code, truncation, and splitting
+│   │   ├── scheduled-turns.mjs      # Scheduled turn delivery observer
+│   │   └── store.mjs                # SQLite persistence
+│   └── feishu/                      # Feishu OpenAPI / SDK transport and document tools
+│       ├── sdk.mjs                  # Feishu HTTP / WebSocket transport
+│       ├── document-api.mjs         # Docx / Wiki REST client
+│       └── documents.mjs            # DSH document tool registration
+└── test/                            # Unit tests
+```
+
 ## Test and package from source
 
 Run these commands from the project root with Node.js 24.22.3 and npm. The tests use a mock Feishu API and temporary SQLite databases.

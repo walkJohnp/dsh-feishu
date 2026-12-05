@@ -1,12 +1,12 @@
 import { mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { readFeishuConfig } from './config.mjs';
-import { FeishuStore } from './store.mjs';
-import { DshBridge } from './bridge.mjs';
-import { FeishuEngine, errorCode } from './engine.mjs';
-import { createFeishuTransport } from './sdk.mjs';
-import { registerDocumentTools } from './documents.mjs';
-import { ScheduledTurns } from './scheduled-turns.mjs';
+import { FeishuStore } from './channel/store.mjs';
+import { DshBridge } from './channel/bridge.mjs';
+import { FeishuEngine, errorCode } from './channel/engine.mjs';
+import { createFeishuTransport } from './feishu/sdk.mjs';
+import { registerDocumentTools } from './feishu/documents.mjs';
+import { ScheduledTurns } from './channel/scheduled-turns.mjs';
 
 export { Config } from './config.mjs';
 export const name = 'business-agents-feishu';

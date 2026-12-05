@@ -1,5 +1,5 @@
 import { addAbortSignal } from 'node:stream';
-import { attachmentKeyPattern, messageIdPattern } from './messages.mjs';
+import { attachmentKeyPattern, messageIdPattern } from '../channel/messages.mjs';
 import { createDocumentApi } from './document-api.mjs';
 
 function apiError(code, message) {

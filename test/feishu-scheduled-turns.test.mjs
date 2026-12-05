@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ScheduledTurns } from '../scheduled-turns.mjs';
+import { ScheduledTurns } from '../src/channel/scheduled-turns.mjs';
 
 const signal = new AbortController().signal;
 const iso = n => new Date(n).toISOString();

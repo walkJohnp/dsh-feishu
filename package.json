@@ -4,21 +4,28 @@
   "description": "Connect Feishu or Lark chats to DSH sessions and work with Docx and Wiki documents.",
   "private": true,
   "type": "module",
-  "main": "./plugin.mjs",
+  "main": "./src/plugin.mjs",
   "exports": {
-    ".": "./plugin.mjs",
+    ".": "./src/plugin.mjs",
     "./package.json": "./package.json",
-    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./cordis.patch.yml": "./config/cordis.patch.yml",
+    "./config/cordis.patch.yml": "./config/cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./assets/icon.svg"
   },
-  "files": ["*.mjs", "cordis.patch.yml", "examples/*.yml", "locale/*.json", "icon.svg"],
+  "files": [
+    "src/**/*.mjs",
+    "config/*.yml",
+    "examples/*.yml",
+    "locale/*.json",
+    "assets/icon.svg"
+  ],
   "engines": {
     "node": ">=24.9.0",
     "dsh": "0.2.3-alpha.2"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": { "patch": "./config/cordis.patch.yml" }
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"

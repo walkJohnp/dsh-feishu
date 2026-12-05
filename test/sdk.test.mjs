@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
-import { createFeishuTransport } from '../sdk.mjs';
-import { registerDocumentTools } from '../documents.mjs';
+import { createFeishuTransport } from '../src/feishu/sdk.mjs';
+import { registerDocumentTools } from '../src/feishu/documents.mjs';
 
 function mockHttp(handle) {
   return { request: handle,

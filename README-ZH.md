@@ -99,6 +99,37 @@ cat "${DSH_HOME:-$HOME/.dsh}/feishu/status.json"
 | 列出文档块、读取单个块 | `feishu_list_document_blocks`、`feishu_get_document_block` |
 | 插入、更新、删除文档块 | `feishu_insert_document_blocks`、`feishu_update_document_blocks`、`feishu_delete_document_blocks` |
 
+## 目录结构
+
+```text
+dsh-feishu/
+├── README.md                        # 英文说明
+├── README-ZH.md                     # 中文说明
+├── package.json                     # 包清单、exports、dsh.bundle.patch 与打包文件列表
+├── assets/
+│   └── icon.svg                     # 插件图标（./icon 导出）
+├── config/
+│   └── cordis.patch.yml             # DSH bundle 默认注入配置
+├── examples/
+│   └── feishu.patch.yml             # 用户配置示例
+├── locale/                          # 多语言元数据（en.json / zh.json）
+├── src/
+│   ├── plugin.mjs                   # 插件入口（apply / Config / name / inject）
+│   ├── config.mjs                   # 配置 Schema 与校验
+│   ├── channel/                     # 消息通道核心
+│   │   ├── attachments.mjs          # 附件流式校验与上传
+│   │   ├── bridge.mjs               # DSH Session 桥接
+│   │   ├── engine.mjs               # 任务泵、首次私聊配对与收发调度
+│   │   ├── messages.mjs             # 消息解析、配对码、截断与分片
+│   │   ├── scheduled-turns.mjs      # 定时任务结果回传
+│   │   └── store.mjs                # SQLite 持久化
+│   └── feishu/                      # 飞书 OpenAPI / SDK 适配与云文档工具
+│       ├── sdk.mjs                  # 飞书 HTTP / WebSocket 传输层
+│       ├── document-api.mjs         # Docx / Wiki REST 封装
+│       └── documents.mjs            # DSH 云文档工具注册
+└── test/                            # 单元测试
+```
+
 ## 从源码测试与打包
 
 在项目根目录使用 Node.js 24.22.3 和 npm 执行以下命令。测试使用模拟的飞书 API 和临时 SQLite 数据库。

@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
-import { readFeishuConfig } from '../config.mjs';
-import { inboundMessage } from '../messages.mjs';
-import { FeishuStore } from '../store.mjs';
-import { FeishuEngine } from '../engine.mjs';
-import { DshBridge, requestId, turnResult } from '../bridge.mjs';
+import { readFeishuConfig } from '../src/config.mjs';
+import { inboundMessage } from '../src/channel/messages.mjs';
+import { FeishuStore } from '../src/channel/store.mjs';
+import { FeishuEngine } from '../src/channel/engine.mjs';
+import { DshBridge, requestId, turnResult } from '../src/channel/bridge.mjs';
 
 const appId = 'cli_0123456789abcdef';
 const config = () => readFeishuConfig({ appId, appSecret: 'test-only-secret', allowedOpenIds: ['ou_owner'] });

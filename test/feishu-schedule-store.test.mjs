@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { FeishuStore } from '../store.mjs';
-import { requestId } from '../bridge.mjs';
+import { FeishuStore } from '../src/channel/store.mjs';
+import { requestId } from '../src/channel/bridge.mjs';
 
 function temporaryDirectory(t) {
   const directory = mkdtempSync(join(tmpdir(), 'feishu-schedule-'));
