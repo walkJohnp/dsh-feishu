@@ -1,0 +1,34 @@
+{
+  "name": "@business-agents/dsh-feishu",
+  "version": "0.1.0",
+  "description": "Connect Feishu or Lark chats to DSH sessions and work with Docx and Wiki documents.",
+  "private": true,
+  "type": "module",
+  "main": "./plugin.mjs",
+  "exports": {
+    ".": "./plugin.mjs",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["*.mjs", "cordis.patch.yml", "examples/*.yml", "locale/*.json", "icon.svg"],
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "0.2.3-alpha.2"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0-alpha.1",
+    "@larksuiteoapi/node-sdk": "1.76.0"
+  },
+  "bundleDependencies": [
+    "@deepseek-ai/schemastery",
+    "@larksuiteoapi/node-sdk"
+  ]
+}

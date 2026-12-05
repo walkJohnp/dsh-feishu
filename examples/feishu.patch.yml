@@ -1,0 +1,9 @@
+- id: feishu-channel
+  config:
+    appId: cli_0000000000000000
+    appSecretEnv: FEISHU_APP_SECRET
+    allowedOpenIds:
+      - ou_your_open_id
+    allowedChatIds: []
+    domain: feishu
+    workspacePath: feishu
