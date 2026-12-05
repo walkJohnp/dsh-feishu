@@ -42,10 +42,13 @@ function completed(rpcId, text = '成功') {
     record('turn/end', 4, { turn: 1, reason: { kind: 'completed' } })];
 }
 
-test('Feishu configuration requires an explicit owner and a subdirectory of the host workspace', () => {
+test('Feishu configuration allows optional allowlists while validating IDs and host workspace subdirectory', () => {
   const root = join(tmpdir(), 'host-workspace');
-  const input = { appId, appSecret: 'x', allowedOpenIds: ['ou_owner'] };
-  assert.throws(() => readFeishuConfig({ appId, appSecret: 'x' }), /allowedOpenIds/);
+  const input = { appId, appSecret: 'x' };
+  assert.deepEqual(readFeishuConfig(input, root).allowedOpenIds, []);
+  assert.deepEqual(readFeishuConfig(input, root).allowedChatIds, []);
+  assert.throws(() => readFeishuConfig({ ...input, allowedOpenIds: ['bad-id'] }, root), /allowedOpenIds/);
+  assert.throws(() => readFeishuConfig({ ...input, allowedChatIds: ['bad-chat'] }, root), /allowedChatIds/);
   assert.equal(readFeishuConfig(input, root).workspacePath, join(root, 'feishu'));
   assert.equal(readFeishuConfig({ ...input, workspacePath: 'bots/sales' }, root).workspacePath, join(root, 'bots', 'sales'));
   assert.equal(readFeishuConfig({ ...input, workspacePath: join(root, 'old-bot') }, root).workspacePath, join(root, 'old-bot'));
@@ -73,15 +76,17 @@ test('new chat sessions use the host default agent preset and the configured wor
   assert.deepEqual(created, [{ sessionId: 'session-feishu', workspaceId: 'ws-feishu' }]);
 });
 
-test('owner checks apply to both direct and group messages; groups also require allowlist and bot mention', () => {
-  const cfg = { ...config(), allowedChatIds: ['oc_chat'] };
+test('owner checks apply to both direct and group messages; groups require bot mention and optional chat allowlist', () => {
+  const restricted = { ...config(), allowedChatIds: ['oc_other'] };
   const unknown = event(); unknown.sender.sender_id.open_id = 'ou_stranger';
-  assert.equal(inboundMessage(unknown, cfg, 'ou_bot'), undefined);
+  assert.equal(inboundMessage(unknown, config(), 'ou_bot'), undefined);
   const group = event('om_group', { chat_type: 'group', mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' } }], content: '{"text":"@_user_1 你好"}' });
-  assert.equal(inboundMessage(group, config(), 'ou_bot'), undefined);
-  assert.equal(inboundMessage({ ...group, sender: unknown.sender }, cfg, 'ou_bot'), undefined);
-  assert.equal(inboundMessage(group, cfg, 'ou_bot').text, '你好');
-  assert.equal(inboundMessage(event('om_no_mention', { chat_type: 'group' }), cfg, 'ou_bot'), undefined);
+  // Empty allowedChatIds permits any group when an authorized user mentions the bot.
+  assert.equal(inboundMessage(group, config(), 'ou_bot').text, '你好');
+  // Non-empty allowedChatIds restricts group mentions to listed chats.
+  assert.equal(inboundMessage(group, restricted, 'ou_bot'), undefined);
+  assert.equal(inboundMessage({ ...group, sender: unknown.sender }, config(), 'ou_bot'), undefined);
+  assert.equal(inboundMessage(event('om_no_mention', { chat_type: 'group' }), config(), 'ou_bot'), undefined);
 });
 
 test('unsupported and malformed inputs are handled without being admitted to the model', async t => {
@@ -102,8 +107,8 @@ test('rich text keeps the title, links, and deduplicated attachments under the s
         { tag: 'file', file_key: 'file_b' }]] },
       files: [{ file_key: 'file_b', file_name: '清单.csv' }, { file_key: 'folder_a', file_type: 'folder' }],
     }) });
-  assert.equal(inboundMessage(group, config(), 'ou_bot'), undefined);
-  const result = inboundMessage(group, { ...config(), allowedChatIds: ['oc_chat'] }, 'ou_bot');
+  assert.equal(inboundMessage(group, { ...config(), allowedChatIds: ['oc_other'] }, 'ou_bot'), undefined);
+  const result = inboundMessage(group, config(), 'ou_bot');
   assert.equal(result.text, '任务\n对照 清单 (https://example.test/list)');
   assert.deepEqual(result.attachments, [{ type: 'image', key: 'img_a' }, { type: 'file', key: 'file_b', name: '清单.csv' }]);
   assert.equal(result.parentMessageId, 'om_parent');
@@ -322,8 +327,8 @@ test('scheduled results start a message in the original chat, or reply within th
   assert.equal(replies[0][3].inThread, true);
 });
 
-test('scheduled delivery checks current access and verifies ambiguous chats from older databases', async t => {
-  const f = fixture(t), cfg = config(), checked = [], sent = [];
+test('scheduled delivery checks current access and verifies ambiguous chats when allowedChatIds is set', async t => {
+  const f = fixture(t), cfg = { ...config(), allowedChatIds: ['oc_allowed_group'] }, checked = [], sent = [];
   const engine = f.engine({ config: cfg, transport: {
     chatType: async id => { checked.push(id); return id === 'oc_dm' ? 'p2p' : 'group'; },
     sendToChat: async id => sent.push(id),
@@ -339,6 +344,68 @@ test('scheduled delivery checks current access and verifies ambiguous chats from
   assert.deepEqual(sent, ['oc_dm']);
   assert.deepEqual(checked, ['oc_dm', 'oc_former_group']);
   assert.equal(f.store.db.prepare("SELECT count(*) AS n FROM outbox WHERE error='feishu-schedule-destination-denied'").get().n, 2);
+});
+
+test('first-DM pairing binds the claiming open_id without manual configuration and survives restart', async t => {
+  const f = fixture(t);
+  const unpairedConfig = readFeishuConfig({ appId, appSecret: 'test-only-secret' });
+  const statuses = [], replies = [];
+  let modelCalls = 0;
+  const engine = f.engine({
+    config: unpairedConfig,
+    onStatus: value => statuses.push(value),
+    bridge: { run: async job => { modelCalls++; return { text: `ok:${job.text}` }; } },
+    transport: { reply: async (...args) => replies.push(args), addReadReceipt: async () => {} },
+  });
+  engine.pump();
+  const initial = statuses.at(-1);
+  assert.equal(initial.pairingRequired, true);
+  assert.match(initial.pairingCode, /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/);
+
+  // Normal messages, wrong codes, and group claims are all rejected before pairing.
+  assert.equal(engine.receive(event('om_before')), false);
+  assert.equal(engine.receive(event('om_wrong', { content: JSON.stringify({ text: 'WRONG-CODE1' }) })), false);
+  assert.equal(engine.receive(event('om_group_claim', {
+    chat_type: 'group', mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' } }],
+    content: JSON.stringify({ text: initial.pairingCode }),
+  })), false);
+  assert.equal(modelCalls, 0);
+
+  // Sending the one-time code in DM (case-insensitive with surrounding whitespace) claims ownership.
+  assert.equal(engine.receive(event('om_claim', {
+    content: JSON.stringify({ text: `  ${initial.pairingCode.toLowerCase()}  ` }),
+  })), true);
+  await until(() => replies.length === 1, engine);
+  assert.equal(modelCalls, 0);
+  assert.match(replies[0][1], /配对成功/);
+  assert.equal(statuses.at(-1).pairingRequired, undefined);
+  assert.equal(statuses.at(-1).pairingCode, undefined);
+
+  // Another user cannot reuse the code or chat with the bot.
+  const stranger = event('om_stranger', { content: JSON.stringify({ text: initial.pairingCode }) });
+  stranger.sender.sender_id.open_id = 'ou_stranger';
+  assert.equal(engine.receive(stranger), false);
+
+  // Paired user can now chat in DM and mention the bot in any group without configuring allowedChatIds.
+  assert.equal(engine.receive(event('om_after', { content: JSON.stringify({ text: '继续' }) })), true);
+  assert.equal(engine.receive(event('om_group_after', {
+    chat_id: 'oc_any_group', chat_type: 'group',
+    mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' } }],
+    content: JSON.stringify({ text: '@_user_1 群里你好' }),
+  })), true);
+  await until(() => replies.length === 3, engine);
+  assert.equal(modelCalls, 2);
+
+  // Reopening the database keeps the paired user and does not require pairing again.
+  const reopened = new FeishuStore(f.directory, appId);
+  try {
+    assert.deepEqual(reopened.authorizedOpenIds(), ['ou_owner']);
+    const restarted = new FeishuEngine({ config: unpairedConfig, store: reopened, botOpenId: 'ou_bot',
+      bridge: { run: async () => ({ text: 'ok' }) }, transport: { reply: async () => {}, addReadReceipt: async () => {} } });
+    try {
+      assert.equal(restarted.pairingCode, undefined);
+    } finally { await restarted.stop(); }
+  } finally { reopened.close(); }
 });
 
 test('Unicode replies are split without breaking surrogate pairs', t => {

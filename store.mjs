@@ -16,6 +16,10 @@ export class FeishuStore {
         app_id TEXT NOT NULL, conversation TEXT NOT NULL, session_id TEXT NOT NULL,
         PRIMARY KEY(app_id,conversation)
       );
+      CREATE TABLE IF NOT EXISTS authorized_users (
+        app_id TEXT NOT NULL, open_id TEXT NOT NULL, paired_at INTEGER NOT NULL,
+        PRIMARY KEY(app_id,open_id)
+      );
       CREATE TABLE IF NOT EXISTS schedule_channel (
         app_id TEXT PRIMARY KEY, enabled_at INTEGER NOT NULL
       );
@@ -53,6 +57,18 @@ export class FeishuStore {
       this.db.prepare('INSERT INTO schedule_channel(app_id,enabled_at) VALUES(?,?) ON CONFLICT DO NOTHING').run(appId, Date.now());
       this.scheduleSince = this.db.prepare('SELECT enabled_at FROM schedule_channel WHERE app_id=?').get(appId).enabled_at;
       this.db.prepare("UPDATE inbox SET status='queued' WHERE app_id=? AND status='running'").run(appId);
+    });
+  }
+  authorizedOpenIds() {
+    return this.db.prepare('SELECT open_id FROM authorized_users WHERE app_id=? ORDER BY paired_at,open_id')
+      .all(this.appId).map(row => row.open_id);
+  }
+  claimPairing(message) {
+    return this.transaction(() => {
+      if (this.db.prepare('SELECT 1 FROM authorized_users WHERE app_id=? LIMIT 1').get(this.appId)) return false;
+      this.db.prepare('INSERT INTO authorized_users(app_id,open_id,paired_at) VALUES(?,?,?)')
+        .run(this.appId, message.openId, Date.now());
+      return this.receive(message);
     });
   }
   receive(message) {

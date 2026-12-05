@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Feishu bot channel",
-    "description": "Connect a Feishu or Lark bot to DSH for chat, scheduled replies and Docx or Wiki tools. Enable the bot in the Feishu developer console, subscribe to im.message.receive_v1 over a long connection and publish the app. In feishu-channel, set the App ID, App Secret credential reference and allowed user open IDs. Send the bot a direct message from an allowed account, or mention it in an allowed group. Check $DSH_HOME/feishu/status.json for connection status and missing settings."
+    "description": "Connect a Feishu or Lark bot to DSH for chat, scheduled replies and Docx or Wiki tools. Enable the bot in the Feishu developer console, subscribe to im.message.receive_v1 over a long connection and publish the app. In feishu-channel, set the App ID and App Secret credential reference, then check $DSH_HOME/feishu/status.json for connection status and the one-time pairing code to bind your Feishu account via direct message. Optional allowedOpenIds and allowedChatIds allowlists are also supported."
   }
 }

@@ -1,4 +1,4 @@
-import { inboundMessage, threadIdPattern, truncateReply } from './messages.mjs';
+import { generatePairingCode, inboundMessage, pairingClaim, threadIdPattern, truncateReply } from './messages.mjs';
 
 export const errorCode = error => typeof error?.code === 'string' && /^[\w-]{1,80}$/.test(error.code) ? error.code : 'operation-failed';
 const formatErrors = new Set(['feishu-230001', 'feishu-230099']);
@@ -12,10 +12,22 @@ export class FeishuEngine {
     this.running = new Map(); this.sending = undefined; this.sendingReceipt = undefined; this.stopped = false;
     this.abort = new AbortController();
     this.nextSchedulePoll = 0;
+    this.pairingCode = this.allowedOpenIds().length ? undefined : generatePairingCode();
+  }
+  allowedOpenIds() {
+    return this.config.allowedOpenIds.length ? this.config.allowedOpenIds : this.store.authorizedOpenIds();
   }
   receive(event) {
     if (this.stopped) return false;
-    const message = inboundMessage(event, this.config, this.botOpenId);
+    if (this.pairingCode) {
+      const claim = pairingClaim(event, this.pairingCode);
+      if (!claim) return false;
+      const claimed = this.store.claimPairing(claim);
+      this.pairingCode = undefined;
+      if (claimed) queueMicrotask(() => this.pump());
+      return claimed;
+    }
+    const message = inboundMessage(event, { ...this.config, allowedOpenIds: this.allowedOpenIds() }, this.botOpenId);
     if (!message) return false;
     const inserted = this.store.receive(message);
     if (inserted) queueMicrotask(() => this.pump());
@@ -43,7 +55,9 @@ export class FeishuEngine {
       this.running.set(job.id, task);
     }
     if (!this.sending) this.sending = this.send().finally(() => { this.sending = undefined; });
-    this.onStatus({ ...this.store.counts(), readReceiptError: this.readReceiptError,
+    this.onStatus({ ...this.store.counts(),
+      ...(this.pairingCode ? { pairingRequired: true, pairingCode: this.pairingCode } : {}),
+      readReceiptError: this.readReceiptError,
       lastScheduleCheckAt: this.lastScheduleCheckAt, scheduleError: this.scheduleError });
   }
   async process(job) {
@@ -81,7 +95,8 @@ export class FeishuEngine {
     }
   }
   async canSendSchedule(row) {
-    if (!this.config.allowedOpenIds.includes(row.open_id)) return false;
+    if (!this.allowedOpenIds().includes(row.open_id)) return false;
+    if (!this.config.allowedChatIds.length) return true;
     if (this.config.allowedChatIds.includes(row.chat_id)) return true;
     if (row.chat_type) return row.chat_type === 'p2p';
     // Older inbox rows lack chat type. Verify the original chat before using the private-chat route.

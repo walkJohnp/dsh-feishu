@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "飞书机器人通道",
-    "description": "在飞书或 Lark 中与 DSH 对话、接收定时回复、读写云文档和解析知识库链接。在飞书开放平台启用机器人，通过长连接订阅 im.message.receive_v1，并发布应用。在 feishu-channel 配置中填写 App ID、App Secret 凭据引用和允许使用的用户 open_id。用允许的账号私聊机器人即可验证，群聊还需填写 chat_id 并 @机器人。连接状态及缺失的配置项可在 $DSH_HOME/feishu/status.json 查看。"
+    "description": "在飞书或 Lark 中与 DSH 对话、接收定时回复、读写云文档和解析知识库链接。在飞书开放平台启用机器人，通过长连接订阅 im.message.receive_v1，并发布应用。在 feishu-channel 配置中填写 App ID 和 App Secret 凭据引用，启动后在 $DSH_HOME/feishu/status.json 查看连接状态和一次性配对码，私聊发送给机器人即可自动绑定账号；也支持通过 allowedOpenIds 和 allowedChatIds 可选收紧范围。"
   }
 }

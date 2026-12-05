@@ -10,7 +10,7 @@ test('the installed entry resolves the configured secret from DSH and follows it
   const home = mkdtempSync(join(tmpdir(), 'dsh-feishu-profile-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const config = Config({
-    appId: 'cli_0123456789abcdef', allowedOpenIds: ['ou_owner'], appSecretEnv: 'SALES_BOT_SECRET',
+    appId: 'cli_0123456789abcdef', appSecretEnv: 'SALES_BOT_SECRET',
   });
   const reads = [];
   const listeners = new Map();

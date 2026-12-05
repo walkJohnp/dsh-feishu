@@ -1,7 +1,43 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+
 export const messageIdPattern = /^om_[\w-]+$/;
 export const threadIdPattern = /^omt_[\w-]+$/;
 export const attachmentKeyPattern = /^[\w-]{1,200}$/;
 const maxAttachments = 8;
+const pairingAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generatePairingCode() {
+  const bytes = randomBytes(10);
+  let code = '';
+  for (let i = 0; i < 10; i++) {
+    if (i === 5) code += '-';
+    code += pairingAlphabet[bytes[i] & 31];
+  }
+  return code;
+}
+
+export function pairingClaim(event, expectedCode) {
+  if (typeof expectedCode !== 'string' || !expectedCode) return undefined;
+  const sender = event?.sender, message = event?.message;
+  const openId = sender?.sender_id?.open_id;
+  if (sender?.sender_type !== 'user' || typeof openId !== 'string' || !/^ou_[\w-]+$/.test(openId)) return undefined;
+  if (typeof message?.message_id !== 'string' || !messageIdPattern.test(message.message_id)
+    || typeof message.chat_id !== 'string' || !/^oc_[\w-]+$/.test(message.chat_id)) return undefined;
+  if (message.chat_type !== 'p2p' || !['text', 'post'].includes(message.message_type)) return undefined;
+  const parsed = messageContent(message.message_type, message.content, message.mentions);
+  const candidate = parsed?.text?.trim().toUpperCase();
+  if (!candidate) return undefined;
+  const actual = Buffer.from(candidate);
+  const expected = Buffer.from(expectedCode.toUpperCase());
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
+  const thread = typeof message.thread_id === 'string' && threadIdPattern.test(message.thread_id) ? message.thread_id : '';
+  return {
+    messageId: message.message_id, chatId: message.chat_id, chatType: 'p2p', openId,
+    conversation: JSON.stringify([message.chat_id, openId, thread]),
+    text: '', attachments: [], parentMessageId: null,
+    notice: '配对成功，已绑定当前飞书账号。现在可以直接发消息给我，或在群里 @我。',
+  };
+}
 
 export function inboundMessage(event, config, botOpenId) {
   const sender = event?.sender, message = event?.message;
@@ -11,7 +47,7 @@ export function inboundMessage(event, config, botOpenId) {
     || typeof message.chat_id !== 'string' || !/^oc_[\w-]+$/.test(message.chat_id)) return undefined;
   if (!['p2p', 'group'].includes(message.chat_type)) return undefined;
   const mentions = Array.isArray(message.mentions) ? message.mentions : [];
-  if (message.chat_type === 'group' && (!config.allowedChatIds.includes(message.chat_id)
+  if (message.chat_type === 'group' && ((config.allowedChatIds.length > 0 && !config.allowedChatIds.includes(message.chat_id))
     || !botOpenId || !mentions.some(mention => mention?.id?.open_id === botOpenId))) return undefined;
   const parsed = messageContent(message.message_type, message.content, mentions, botOpenId);
   const { text, attachments } = parsed ?? { text: '', attachments: [] };

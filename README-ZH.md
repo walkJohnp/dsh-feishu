@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-`@business-agents/dsh-feishu` 将飞书或 Lark 的应用机器人接入 DeepSeek Harness（DSH）。允许的用户可以私聊机器人，也可以在指定群里 @机器人。DSH 会把回复发回原会话，同一用户在同一聊天和话题里可以接着聊。
+`@business-agents/dsh-feishu` 将飞书或 Lark 的应用机器人接入 DeepSeek Harness（DSH）。已授权用户可以直接私聊机器人，也可以在机器人所在的群里 @机器人。DSH 会把回复发回原会话，同一用户在同一聊天和话题里可以接着聊。
 
 插件版本为 `0.1.0`，适配 **DSH `0.2.3-alpha.2`**。以下使用 `web` profile。开始前，请确认在 DSH 网页中新建会话时，默认模型可以正常回复。
 
@@ -20,7 +20,7 @@ dsh --profile web --dump-config
 
 ## 准备飞书应用
 
-在飞书开放平台创建企业自建应用，添加**机器人**能力，取得 **App ID** 和 **App Secret**。在 API 调试台选择这个应用，查询允许使用机器人的用户 `open_id`。同一用户在不同应用下的 `open_id` 不同。[如何获取 Open ID](https://open.feishu.cn/document/faq/trouble-shooting/how-to-obtain-openid)
+在飞书开放平台创建企业自建应用，添加**机器人**能力，取得 **App ID** 和 **App Secret**。无需提前手动查询自己的 `open_id`——启动 DSH 后通过私聊发送一次性配对码即可自动绑定当前飞书账号。
 
 私聊收发需要前两项权限，其余按实际使用的功能开通。
 
@@ -42,21 +42,22 @@ dsh --profile web --dump-config
 `DSH_HOME` 默认为 `~/.dsh`。
 
 1. 以 `FEISHU_APP_SECRET` 为名，将 App Secret 保存到 DSH 凭据存储。也可以在启动 DSH 的进程环境或 `$DSH_HOME/.env` 中设置同名变量。YAML 里的 `appSecretEnv` 填凭据名称。[DSH 凭据配置](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/packages/credentials/credentials-local/README.zh.md)
-2. 将以下条目合入 `$DSH_HOME/profiles/web/cordis.patch.yml`，替换 App ID 和用户 ID。若已存在 `feishu-channel` 条目，更新其 `config` 即可。[配置示例](examples/feishu.patch.yml)
+2. 将以下条目合入 `$DSH_HOME/profiles/web/cordis.patch.yml`，替换 App ID。若已存在 `feishu-channel` 条目，更新其 `config` 即可。[配置示例](examples/feishu.patch.yml)
 
 ```yaml
 - id: feishu-channel
   config:
     appId: cli_0000000000000000
     appSecretEnv: FEISHU_APP_SECRET
-    allowedOpenIds:
-      - ou_your_open_id
-    allowedChatIds: []
     domain: feishu
     workspacePath: feishu
 ```
 
-`allowedOpenIds` 至少填写一位用户。启用群聊时，将机器人加入群，把群的 `oc_…` ID 加到 `allowedChatIds`。名单内的用户在该群 @机器人即可使用。国际版 Lark 将 `domain` 设为 `lark`。`workspacePath` 是 DSH 工作区根目录下的子目录，默认使用 `feishu`。要暂停通道，可在 `config` 中设置 `enabled: false`。
+`allowedOpenIds` 和 `allowedChatIds` 均为可选配置：
+- `allowedOpenIds` 留空时，启动后会在 `status.json` 生成一次性配对码，用户私聊发送配对码即可自动绑定其 `open_id` 并持久化到 `$DSH_HOME/feishu/messages.sqlite`。如需允许多个用户或通过配置覆盖已绑定账号，可显式填写 `allowedOpenIds`。
+- `allowedChatIds` 留空时，已授权用户在机器人所在的任意群里 @机器人均可使用；如需限定特定群聊，可填入群的 `oc_…` ID。
+
+国际版 Lark 将 `domain` 设为 `lark`。`workspacePath` 是 DSH 工作区根目录下的子目录，默认使用 `feishu`。要暂停通道，可在 `config` 中设置 `enabled: false`。
 
 在预期的工作区内启动 DSH。
 
@@ -66,19 +67,24 @@ dsh --profile web
 
 保持 DSH 运行，在飞书开放平台的**事件与回调**中选择**使用长连接接收事件**，订阅“接收消息” `im.message.receive_v1`。创建并发布应用版本，使权限与事件订阅生效。[长连接事件订阅](https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-)
 
-## 验证与排查
+## 配对、验证与排查
 
-用白名单内的账号私聊机器人，发送“请回复收到”。在飞书中看到 DSH 的回复，即可确认消息收发和模型调用均已打通。运行状态可从另一个终端查看。
+从另一个终端查看通道运行状态：
 
 ```sh
 cat "${DSH_HOME:-$HOME/.dsh}/feishu/status.json"
 ```
 
+如果未配置 `allowedOpenIds` 且尚未完成配对，`status.json` 中会显示 `"pairingRequired": true` 和一次性 `"pairingCode"`。在飞书中**私聊**机器人发送该配对码即可完成绑定；绑定成功后配对码立即失效，机器人会在飞书中回复确认消息。
+
+随后私聊机器人发送“请回复收到”，看到 DSH 的回复即可确认消息收发和模型调用均已打通。
+
 | 观察结果 | 检查项 |
 | --- | --- |
 | `state` 为 `unconfigured` | 查看 `missing`。缺少 `appSecret` 时，`credentialRef` 会给出 DSH 正在查找的凭据名称。 |
-| `state` 为 `configuration-error` 或 `connection-error` | 前者检查配置值和工作区路径，后者查看 `error`，核对应用凭据、所选域和宿主网络。 |
-| `state` 为 `connected`，发送新消息后没有回复 | `lastMessageEventAt` 未更新时，检查事件订阅和发布版本。收到事件后若 `lastAcceptedMessageAt` 未更新，核对用户、群和 @对象。两项都更新后，查看 `inbox`、`outbox` 和对应的 DSH 会话。 |
+| `state` 为 `configuration-error` 或 `connection-error` | 前者检查 `error`、配置值和工作区路径，后者查看 `error`，核对应用凭据、所选域和宿主网络。 |
+| `pairingRequired` 为 `true` | 将 `status.json` 中的 `pairingCode` 通过私聊发给机器人完成认领（群聊不支持配对）。配对完成前会忽略其他消息。 |
+| `state` 为 `connected`，发送新消息后没有回复 | `lastMessageEventAt` 未更新时，检查事件订阅和发布版本。收到事件后若 `lastAcceptedMessageAt` 未更新，核对是否已完成配对、发信人授权、可选的 `allowedChatIds` 和 @对象。两项都更新后，查看 `inbox`、`outbox` 和对应的 DSH 会话。 |
 
 ## 使用能力
 

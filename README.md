@@ -2,7 +2,7 @@
 
 [简体中文](README-ZH.md)
 
-`@business-agents/dsh-feishu` connects a Feishu or Lark bot to DeepSeek Harness (DSH). Users on the allowlist can message the bot directly or mention it in a group you enable. DSH replies in the same chat or thread and remembers the conversation when that user follows up there.
+`@business-agents/dsh-feishu` connects a Feishu or Lark bot to DeepSeek Harness (DSH). Authorized users can message the bot directly or mention it in a group the bot has joined. DSH replies in the same chat or thread and remembers the conversation when that user follows up there.
 
 Plugin `0.1.0` supports **DSH `0.2.3-alpha.2`**. The examples use the `web` profile. Before you begin, open a new chat in the DSH web interface and confirm that the default model replies.
 
@@ -20,7 +20,7 @@ Look for both `feishu-channel` and `@business-agents/dsh-feishu` in the configur
 
 ## Set up the Feishu app
 
-Create a custom app in the Feishu developer console, enable the **Bot** capability, and copy the **App ID** and **App Secret**. Select this app in the API Explorer to look up the `open_id` of each user who needs access. A user’s `open_id` is specific to the app. [How to obtain an Open ID](https://open.feishu.cn/document/faq/trouble-shooting/how-to-obtain-openid)
+Create a custom app in the Feishu developer console, enable the **Bot** capability, and copy the **App ID** and **App Secret**. You do not need to look up your `open_id` in advance — you can bind your Feishu account with a one-time pairing code after DSH starts.
 
 Direct messaging requires the first two permissions. Enable the others for the features you use.
 
@@ -42,21 +42,22 @@ To read or edit existing documents, share the relevant document, folder, or Wiki
 `DSH_HOME` defaults to `~/.dsh`.
 
 1. Save the App Secret in the DSH credential store under `FEISHU_APP_SECRET`. You can also set a variable with that name in the environment of the DSH process or in `$DSH_HOME/.env`. Set `appSecretEnv` in the YAML file to the credential name. [DSH credential configuration](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/packages/credentials/credentials-local/README.md)
-2. Add the entry below to `$DSH_HOME/profiles/web/cordis.patch.yml` and replace the sample app and user IDs. If the file already contains `feishu-channel`, update its `config`. [Example configuration](examples/feishu.patch.yml)
+2. Add the entry below to `$DSH_HOME/profiles/web/cordis.patch.yml` and replace the sample App ID. If the file already contains `feishu-channel`, update its `config`. [Example configuration](examples/feishu.patch.yml)
 
 ```yaml
 - id: feishu-channel
   config:
     appId: cli_0000000000000000
     appSecretEnv: FEISHU_APP_SECRET
-    allowedOpenIds:
-      - ou_your_open_id
-    allowedChatIds: []
     domain: feishu
     workspacePath: feishu
 ```
 
-Add at least one user to `allowedOpenIds`. To enable a group, add the bot to the group and enter the group’s `oc_…` ID in `allowedChatIds`. Users on the allowlist can then mention the bot there. For Lark, set `domain` to `lark`. The `workspacePath` setting names a directory under the DSH workspace root and defaults to `feishu`. To pause the channel, set `enabled: false` in `config`.
+`allowedOpenIds` and `allowedChatIds` are both optional:
+- Leave `allowedOpenIds` empty to bind your Feishu account automatically via a one-time pairing code in direct message (persisted in `$DSH_HOME/feishu/messages.sqlite`). Set `allowedOpenIds` explicitly if you want to manage multiple users or override the paired account from YAML.
+- Leave `allowedChatIds` empty to let authorized users mention the bot in any group it joins. Add specific `oc_…` IDs to restrict group replies to those chats.
+
+For Lark, set `domain` to `lark`. The `workspacePath` setting names a directory under the DSH workspace root and defaults to `feishu`. To pause the channel, set `enabled: false` in `config`.
 
 Start DSH from the workspace you want the bot to use.
 
@@ -66,19 +67,24 @@ dsh --profile web
 
 With DSH running, open **Events & Callbacks** in the Feishu developer console. Select the long connection option and subscribe to the **Receive message** event (`im.message.receive_v1`). Create and publish an app version to activate the permissions and event subscription. [Configure a long connection](https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-)
 
-## Verify and troubleshoot
+## Pair, verify, and troubleshoot
 
-From an account on the allowlist, send the bot a direct message such as “Please reply with OK.” A reply in Feishu confirms that the bot received your message, called the model, and delivered its response. You can check the channel status from a second terminal.
+Check the channel status from a second terminal:
 
 ```sh
 cat "${DSH_HOME:-$HOME/.dsh}/feishu/status.json"
 ```
 
+If `allowedOpenIds` is not configured and no account has been paired yet, `status.json` shows `"pairingRequired": true` and a one-time `"pairingCode"`. Send that pairing code to the bot in a **direct message** to bind your Feishu account. Once paired, the code is cleared and the bot confirms in Feishu.
+
+Then send the bot a direct message such as “Please reply with OK.” A reply in Feishu confirms that the bot received your message, called the model, and delivered its response.
+
 | What you see | What to check |
 | --- | --- |
 | `state` is `unconfigured` | Check `missing`. If `appSecret` is missing, `credentialRef` shows the credential name DSH is looking for. |
-| `state` is `configuration-error` or `connection-error` | For a configuration error, check the settings and workspace path. For a connection error, read `error` and check the app credentials, selected domain, and host network. |
-| `state` is `connected`, but a new message gets no reply | If `lastMessageEventAt` did not change, check the event subscription and published app version. If the event arrived but `lastAcceptedMessageAt` did not change, check the sender, the group, and which bot was mentioned. If both timestamps changed, inspect `inbox`, `outbox`, and the corresponding DSH session. |
+| `state` is `configuration-error` or `connection-error` | For a configuration error, check `error`, the settings, and the workspace path. For a connection error, read `error` and check the app credentials, selected domain, and host network. |
+| `pairingRequired` is `true` | Send the `pairingCode` from `status.json` to the bot in a direct message (group messages cannot claim pairing). All other messages are ignored until pairing completes. |
+| `state` is `connected`, but a new message gets no reply | If `lastMessageEventAt` did not change, check the event subscription and published app version. If the event arrived but `lastAcceptedMessageAt` did not change, check pairing/sender authorization, optional `allowedChatIds`, and which bot was mentioned. If both timestamps changed, inspect `inbox`, `outbox`, and the corresponding DSH session. |
 
 ## Features
 

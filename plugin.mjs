@@ -52,8 +52,8 @@ export function apply(ctx, options) {
       status({ state: 'disabled' });
       return;
     }
-    if (!options.appId || !options.allowedOpenIds.length) {
-      status({ state: 'unconfigured', missing: options.appId ? 'allowedOpenIds' : 'appId' });
+    if (!options.appId) {
+      status({ state: 'unconfigured', missing: 'appId' });
       return;
     }
     const secret = await ctx.credentials.resolve(options.appSecretEnv);
